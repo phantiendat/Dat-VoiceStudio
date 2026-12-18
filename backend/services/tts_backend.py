@@ -4239,6 +4239,8 @@ class SherpaOnnxBackend(TTSBackend):
 # the descriptor below.
 
 _LAZY_REGISTRY: dict[str, tuple[str, str]] = {
+    **({"dat-vieneu": ("services.dat_vieneu", "DatVieNeuBackend")}
+       if os.environ.get("DAT_SHARED_AI") == "1" else {}),
     "qwen3-tts": ("services.qwen_cuda", "QwenCUDABackend"),
     "indextts2": ("engines.indextts", "IndexTTS2Backend"),
     # Phase 4 Plan 04-01 (GGUF-03): hardware-adaptive GGUF runtime wrapper.
@@ -4381,6 +4383,7 @@ _LAST_ERRORS: dict[str, str] = {}
 # Short install hints surfaced as tooltips on the Model Catalogue UI.
 # Helps users understand what pip package to install and where.
 _INSTALL_HINTS: dict[str, str] = {
+    "dat-vieneu":   "Start the shared DAT-AI VieNeu service; no VoiceStudio model install.",
     "omnivoice":     "pip install omnivoice  (bundled — no extra install needed)",
     "omnivoice-subprocess": "No extra install; uses the host OmniVoice install. Opt in with OMNIVOICE_TTS_BACKEND=omnivoice-subprocess (same model in a killable sidecar, for unattended reliability).",
     "cosyvoice":     "git clone --recursive FunAudioLLM/CosyVoice + pip install -r requirements.txt + SoX",
@@ -4467,6 +4470,8 @@ def _engine_docs_url(bid: str) -> str | None:
     from an engine probe. That is what lets it cross the public boundary
     intact (see api.public_engine_metadata).
     """
+    if bid == "dat-vieneu":
+        return "https://github.com/phantiendat/Dat-VoiceStudio/blob/mac-local-ai/docs/engines/dat-shared-ai.md"
     path = _ENGINE_DOCS.get(bid)
     if not path:
         return None
@@ -5040,7 +5045,8 @@ def active_backend_id() -> str:
     # Env var > persisted UI choice > default. Env wins so power-users can
     # pin a backend without the Settings picker silently undoing it.
     from core import prefs
-    return prefs.resolve("tts_backend", env="OMNIVOICE_TTS_BACKEND", default="omnivoice")
+    default = "dat-vieneu" if os.environ.get("DAT_SHARED_AI") == "1" else "omnivoice"
+    return prefs.resolve("tts_backend", env="OMNIVOICE_TTS_BACKEND", default=default)
 
 
 # Cached active backend instance + its id (MM2-01). Without this, every call

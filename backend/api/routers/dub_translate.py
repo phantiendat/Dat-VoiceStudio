@@ -501,6 +501,9 @@ async def dub_translate(req: TranslateRequest):
 
     try:
         provider = (req.provider if req.provider else os.environ.get("TRANSLATE_PROVIDER", "google")).lower()
+        if os.environ.get("DAT_SHARED_AI") == "1":
+            # The DAT profile never sends a transcript to a cloud translator.
+            provider = "openai"
         from services import translation_engines
 
         if not translation_engines.get_engine(provider):

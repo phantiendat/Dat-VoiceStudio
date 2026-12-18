@@ -278,6 +278,8 @@ def resolve_base_url(p: Provider, *, substitute: bool = True) -> str:
     later account-id changes silently no-op (the bug this guards against).
     """
     from services import settings_store
+    if os.environ.get("DAT_SHARED_AI") == "1" and p.id == "custom":
+        return "http://127.0.0.1:8000/v1"
     val = (
         (p.base_url_env and os.environ.get(p.base_url_env))
         or settings_store.get_text(_BASE_URL_KEY + p.id)
@@ -680,6 +682,8 @@ def active_provider_id() -> Optional[str]:
     configured provider → None. Legacy ``TRANSLATE_BASE_URL`` users with no
     explicit selection resolve to ``custom`` (its envs are TRANSLATE_*).
     """
+    if os.environ.get("DAT_SHARED_AI") == "1":
+        return "custom"
     env_pick = os.environ.get("LLM_DEFAULT_PROVIDER")
     if env_pick and env_pick in _BY_ID:
         return env_pick

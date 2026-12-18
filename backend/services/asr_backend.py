@@ -3291,6 +3291,11 @@ def _isolated_faster_whisper():
     return IsolatedFasterWhisperBackend
 
 
+def _dat_whisperx():
+    from services.dat_whisperx import DatWhisperXBackend
+    return DatWhisperXBackend
+
+
 def _whisper_cpp():
     """Lazy import so whisper_cpp isn't pulled in at registry definition time."""
     from engines.whisper_cpp import WhisperCppBackend
@@ -3305,6 +3310,7 @@ class _LazyASRRegistry(dict):
     _LAZY = {
         "faster-whisper-isolated": _isolated_faster_whisper,
         "whisper-cpp": _whisper_cpp,
+        **({"dat-whisperx": _dat_whisperx} if os.environ.get("DAT_SHARED_AI") == "1" else {}),
     }
 
     def __contains__(self, key):
@@ -3357,6 +3363,7 @@ _REGISTRY: dict[str, type[ASRBackend]] = _LazyASRRegistry({
 # Short install hints surfaced as tooltips on the Model Catalogue UI
 # (parity with tts_backend._INSTALL_HINTS).
 _INSTALL_HINTS: dict[str, str] = {
+    "dat-whisperx":    "Start the shared DAT-AI WhisperX service (segment timestamps; no local weights).",
     "whisperx":        "pip install whisperx  (CTranslate2 + wav2vec2 alignment; CUDA or CPU)",
     "faster-whisper":  "pip install faster-whisper  (CTranslate2; cross-platform, CUDA or CPU)",
     "mlx-whisper":     "pip install mlx-whisper  (Apple Silicon only)",
@@ -3679,6 +3686,8 @@ def active_backend_id() -> str:
     picked = prefs.get("asr_backend")
     if picked:
         return picked
+    if os.environ.get("DAT_SHARED_AI") == "1":
+        return "dat-whisperx"
     return _auto_detect()
 
 
@@ -3715,7 +3724,7 @@ def get_active_asr_backend(*, asr_pipe=None) -> ASRBackend:
 def _asr_backend_pinned() -> bool:
     """True when the user explicitly pinned an ASR engine (env var or pref) —
     a pinned engine is honored, never silently swapped (see _auto_detect)."""
-    if os.environ.get("OMNIVOICE_ASR_BACKEND"):
+    if os.environ.get("OMNIVOICE_ASR_BACKEND") or os.environ.get("DAT_SHARED_AI") == "1":
         return True
     from core import prefs
     return bool(prefs.get("asr_backend"))
@@ -4310,7 +4319,7 @@ def _discover_reference_candidates(*, use_active_asr: bool = False) -> list[ASRB
     candidates: list[ASRBackend] = []
     # This provider is only reachable through an explicit settings/env choice;
     # it has no local weights to verify and must keep the user's opt-in working.
-    selected_remote = active_backend_id() == "openai-compat-asr"
+    selected_remote = active_backend_id() in ("openai-compat-asr", "dat-whisperx")
     offline_missing = asr_model_missing_error(require_installed=not selected_remote)
     if offline_missing is None:
         try:
@@ -4471,7 +4480,7 @@ def reference_asr_installed() -> bool:
     """
     try:
         if asr_model_missing_error(
-            require_installed=active_backend_id() != "openai-compat-asr",
+            require_installed=active_backend_id() not in ("openai-compat-asr", "dat-whisperx"),
         ) is None:
             return True
         if asr_model_missing_error(purpose="dictation", require_installed=True) is None:
@@ -4762,6 +4771,8 @@ def get_capture_asr_backend(*, skip_sherpa: bool = False) -> ASRBackend:
     warm singleton, and an unaccepted model raises ``ModelLicenceNotAccepted``
     instead of falling through to another engine (#2689).
     """
+    if os.environ.get("DAT_SHARED_AI") == "1":
+        return _dat_whisperx()()
     backend = _select_capture_asr_backend(skip_sherpa=skip_sherpa)
     ensure_backend_licence(backend)
     return backend
@@ -5308,6 +5319,9 @@ def asr_model_missing_error(*, purpose: str = "transcribe",
     a broken preflight must degrade to the old behaviour, not block ASR.
     """
     try:
+        if ((purpose == "dictation" and os.environ.get("DAT_SHARED_AI") == "1")
+                or (purpose != "dictation" and (backend_id or active_backend_id()) == "dat-whisperx")):
+            return None  # shared service owns weights; readiness checked by adapter
         if purpose != "dictation" and (backend_id or active_backend_id()) == "whisper-cpp":
             from engines.whisper_cpp.bootstrap import resolve_model
             if resolve_model() is not None:

@@ -58,6 +58,10 @@
   <a href="https://app.voicestudio.sh/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=project&amp;utm_content=hero-badge"><img src="https://img.shields.io/badge/VoiceStudio%20Cloud-27272a?style=for-the-badge" alt="VoiceStudio Cloud" height="24" /></a>
 </p>
 
+## DAT-AI local profile
+
+The `mac-local-ai` branch adds shared VieNeu/WhisperX adapters and oMLX translation. See [the Dat-VoiceStudio setup guide](docs/engines/dat-shared-ai.md). This profile is opt-in; ordinary upstream operation remains unchanged.
+
 ## What you can do
 
 <table>

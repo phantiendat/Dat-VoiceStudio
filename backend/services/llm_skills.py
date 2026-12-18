@@ -166,7 +166,8 @@ def resolve_skill(skill_id: str) -> SkillResolution:
     from services import llm_providers
 
     enabled = is_enabled(skill_id)
-    override = provider_override(skill_id)
+    override = ("custom" if os.environ.get("DAT_SHARED_AI") == "1"
+                else provider_override(skill_id))
     if override:
         provider = llm_providers.get_provider(override)
         source = "override"
